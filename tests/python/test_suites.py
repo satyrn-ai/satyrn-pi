@@ -108,9 +108,10 @@ def test_a_reference_entry_needs_no_local_file(tmp_path):
 def test_the_pinned_suites_load():
     for name in NAMES:
         data = load_suite_data(SUITES / f"suite-{name}")
-        assert data.graders is None
         assert data.expected
         assert all(one.startswith("grader_tests/") for one in data.expected)
+        # P6.2 re-earns Easy's graders; Medium's and Hard's follow in P6.3 and P6.4.
+        assert (data.graders is not None) is (name == "easy"), name
 
 
 def _suite_manifest(root, name="x"):
