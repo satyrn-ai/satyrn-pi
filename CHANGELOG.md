@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Re-earn Hard's thirty-four checks, including the six that read the suite's migrated
+  `data.db`, and qualify them against both witnesses: known-good passes all thirty-four
+  and the preserved broken tree fails exactly the two reporting checks.
 - Re-earn Medium's eighteen checks under their preserved module and test names, with
   both witnesses qualifying them: known-good passes all eighteen and the preserved
   broken tree fails exactly the three checks that assert a redirect.
