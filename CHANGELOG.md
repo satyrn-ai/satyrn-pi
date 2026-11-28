@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Re-earn Medium's eighteen checks under their preserved module and test names, with
+  both witnesses qualifying them: known-good passes all eighteen and the preserved
+  broken tree fails exactly the three checks that assert a redirect.
 - Grade each finished trial: the graders run from a copy outside the workspace with the
   workspace as their working directory, under a bound, and leave a `verdict.json` whose
   grade identity hashes the expected checks, the graders and the stable settings rather
