@@ -156,7 +156,7 @@ def grade(
     """Copy the graders outside the workspace, run them in it, and judge the result."""
     workspace = Path(workspace)
     settings = {
-        "interpreter": [one.replace("{workspace}", "{workspace}") for one in interpreter],
+        "interpreter": list(interpreter),
         "flags": [*FLAGS, *REPORTING, "-c", INI_NAME, "--confcutdir", "."],
         "plugin_policy": "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1",
     }
@@ -196,7 +196,13 @@ def grade(
                 "pytest": {"disablePluginAutoload": "1", "confcutdir": str(copy)},
                 "timeout": timeout,
             },
-            grader={"source": str(copy), "files": dict(sorted(graders.items()))},
+            grader={
+                "copiedFrom": str(copy),
+                "files": {
+                    name: hashlib.sha256(text.encode()).hexdigest()
+                    for name, text in sorted(graders.items())
+                },
+            },
             passed=passed,
         )
     finally:

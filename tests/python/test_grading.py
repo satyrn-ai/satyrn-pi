@@ -1,5 +1,7 @@
 """Judging a grading run: what pytest reported, and what it means."""
 
+import json
+
 import pytest
 
 from satyrn_pi.grading import Judgement, judge, reported
@@ -224,3 +226,12 @@ def test_an_identity_is_stable_across_two_identical_runs(tmp_path):
     first = grade_with(tmp_path, RecordingRunner(output=all_passed()))
     second = grade_with(tmp_path, RecordingRunner(output=all_passed()))
     assert first.grade["hash"] == second.grade["hash"]
+
+
+def test_the_verdict_records_grader_hashes_not_their_source(tmp_path):
+    runner = RecordingRunner(output=all_passed())
+    verdict = grade_with(tmp_path, runner)
+    for name, digest in verdict.grader["files"].items():
+        assert len(digest) == 64 and set(digest) <= set("0123456789abcdef"), name
+    baked = json.dumps(verdict.grader)
+    assert "assert True" not in baked, "a verdict must not embed the graders it ran"
