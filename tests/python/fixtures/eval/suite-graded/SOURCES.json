@@ -1,0 +1,15 @@
+{
+  "authored": [
+    "suite.json",
+    "graders/test_one.py",
+    "graders/pytest.ini"
+  ],
+  "commit": "fixture",
+  "copied": {
+    "base/app.py": "303560d9c91082978ef60465051dff84f50d7831885ad720abbf6984ab3649d5",
+    "expected.json": "6fbba7400d7a49b91a1ff8bdb504909b5d0aa68c39b853188c442c3edde0527e"
+  },
+  "hash": "sha256",
+  "reference": {},
+  "repository": "satyrn-ai/satyrn-pi"
+}
