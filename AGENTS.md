@@ -47,7 +47,7 @@ split the cycle or link evidence, not delete reasoning.
 
 ## Checks
 
-Run `npm test` and `uv run pytest`. Both stay model-, network- and
+Run `npm test`, `uv run pytest` and `uv run ruff check .`. Both stay model-, network- and
 subprocess-free. Run `npm run check:docs` for cap, lifecycle, evidence and
 vocabulary findings; the same checks run in the default suite. The
 default-test tripwire and one-way import check run in `npm test`, with the
