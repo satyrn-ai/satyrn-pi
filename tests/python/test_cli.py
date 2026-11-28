@@ -67,6 +67,24 @@ class FakeSpawn:
         return Handle(next(self.exits, 0), outlives=outlives)
 
 
+class FakeGradeRunner:
+    """A grading run without a process: it reports what the fixture suite expects."""
+
+    def __init__(self, returncode: int = 0, output: str | None = None,
+                 outcome: str = "finished") -> None:
+        self.returncode = returncode
+        self.outcome = outcome
+        self.output = output
+        self.calls: list[dict] = []
+
+    def __call__(self, argv, cwd, env, timeout):
+        self.calls.append({"argv": list(argv), "cwd": Path(cwd), "env": dict(env)})
+        output = self.output
+        if output is None:
+            output = "PASSED ../../tmp/x/grader_tests/test_one.py::test_alpha\n"
+        return self.returncode, output, self.outcome
+
+
 @dataclass
 class Probes:
     """What the CLI would otherwise learn from the machine. Tests supply fakes."""
@@ -85,6 +103,7 @@ class Probes:
     monotonic: Callable[[], float] = lambda: 0.0
     spawn: Callable = field(default_factory=FakeSpawn)
     base_env: dict = field(default_factory=lambda: {"PATH": "/bin"})
+    grade_runner: Callable = field(default_factory=lambda: FakeGradeRunner())
 
 
 def run(tmp_path, *argv, probes=None):
@@ -561,3 +580,97 @@ def test_a_group_that_is_already_gone_is_not_an_error(monkeypatch) -> None:
 
     monkeypatch.setattr(cli.os, "killpg", gone)
     cli.kill_group(1)
+
+
+GRADED = "graded"
+
+
+def graded_job(runs: Path) -> Path:
+    jobs = list(runs.glob("*-graded/*"))
+    assert len(jobs) == 1
+    return jobs[0]
+
+
+def test_a_passing_grade_writes_the_verdict_and_exits_zero(tmp_path: Path) -> None:
+    probes = Probes()
+    code, _, runs = run(tmp_path, "--suite", GRADED, probes=probes)
+    assert code == 0
+    job = graded_job(runs)
+    verdict = json.loads((job / "trial-01" / "verdict.json").read_text())
+    assert verdict["outcome"] == "graded"
+    assert verdict["passed"] is True
+    assert verdict["checks"] == [{"id": "grader_tests/test_one.py::test_alpha", "passed": True}]
+    assert verdict["grade"]["id"] == "graded/inherited/1"
+    assert verdict["grade"]["hash"]
+    trial = json.loads((job / "trial-01" / "trial.json").read_text())
+    assert trial["status"] == "graded"
+    assert json.loads((job / "run.json").read_text())["status"] == "graded"
+
+
+def test_a_failing_grade_is_graded_and_exits_one(tmp_path: Path) -> None:
+    probes = Probes(grade_runner=FakeGradeRunner(returncode=1, output=""))
+    code, _, runs = run(tmp_path, "--suite", GRADED, probes=probes)
+    assert code == 1
+    job = graded_job(runs)
+    verdict = json.loads((job / "trial-01" / "verdict.json").read_text())
+    assert verdict["outcome"] == "graded"
+    assert verdict["passed"] is False
+    assert verdict["missing"] == ["grader_tests/test_one.py::test_alpha"]
+    assert json.loads((job / "trial-01" / "trial.json").read_text())["status"] == "graded"
+    assert json.loads((job / "run.json").read_text())["status"] == "graded"
+
+
+def test_a_grader_error_exits_one_and_leaves_the_trial_ungraded(tmp_path: Path) -> None:
+    probes = Probes(grade_runner=FakeGradeRunner(returncode=2, output="1 error during collection"))
+    code, _, runs = run(tmp_path, "--suite", GRADED, probes=probes)
+    assert code == 1
+    job = graded_job(runs)
+    verdict = json.loads((job / "trial-01" / "verdict.json").read_text())
+    assert verdict["outcome"] == "grader-error"
+    assert "passed" not in verdict
+    trial = json.loads((job / "trial-01" / "trial.json").read_text())
+    assert trial["status"] == "session-ended"
+    assert "verdict" not in trial
+    assert json.loads((job / "run.json").read_text())["status"] == "grading-error"
+
+
+def test_a_grading_timeout_exits_two_and_stops_the_run(tmp_path: Path) -> None:
+    probes = Probes(grade_runner=FakeGradeRunner(outcome="timed-out"))
+    code, _, runs = run(tmp_path, "--suite", GRADED, probes=probes)
+    assert code == 2
+    job = graded_job(runs)
+    verdict = json.loads((job / "trial-01" / "verdict.json").read_text())
+    assert verdict["outcome"] == "timed-out"
+    assert json.loads((job / "trial-01" / "trial.json").read_text())["status"] == "session-ended"
+    assert json.loads((job / "run.json").read_text())["status"] == "stopped"
+
+
+def test_a_stopped_session_is_never_graded(tmp_path: Path) -> None:
+    probes = Probes(spawn=FakeSpawn(outlives_at=0))
+    run(tmp_path, "--suite", GRADED, probes=probes)
+    assert probes.grade_runner.calls == []
+    job = graded_job(tmp_path / "runs")
+    assert not (job / "trial-01" / "verdict.json").exists()
+
+
+def test_the_job_records_the_suite_digest_and_prompt_mode(tmp_path: Path) -> None:
+    code, _, runs = run(tmp_path, "--suite", GRADED)
+    assert code == 0
+    job = json.loads((graded_job(runs) / "job.json").read_text())
+    assert job["suite_digest"] == suite_digest_of(GRADED)
+    assert job["prompt_mode"] == "joined"
+
+
+def suite_digest_of(name: str) -> str:
+    from satyrn_pi.grading import suite_digest
+
+    manifest = json.loads((FIXTURES / f"suite-{name}" / "SOURCES.json").read_text())
+    return suite_digest(manifest["copied"])
+
+
+def test_the_verdict_records_the_argv_that_ran(tmp_path: Path) -> None:
+    probes = Probes()
+    run(tmp_path, "--suite", GRADED, probes=probes)
+    verdict = json.loads((graded_job(tmp_path / "runs") / "trial-01" / "verdict.json").read_text())
+    assert verdict["environment"]["cwd"] == str(probes.grade_runner.calls[0]["cwd"])
+    assert "grader_tests" in " ".join(verdict["environment"]["argv"])

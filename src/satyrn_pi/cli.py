@@ -18,13 +18,16 @@ from typing import Sequence
 
 from . import __version__
 from . import session
+from .grading import DEFAULT_INTERPRETER, grade, suite_digest
 from .records import (
+    VERDICT_NAME,
     aggregate_requests,
     job_id,
     job_path,
     read_trials,
     write_job,
     write_run,
+    write_verdict,
 )
 from .resolve import ResolutionError, resolve_pi, resolve_suite, resolve_worker
 from .trial import write_trial
@@ -37,7 +40,9 @@ DEFAULT_DEADLINE_SECONDS = 300.0
 PEER_PACKAGE = "@earendil-works/pi-coding-agent"
 
 OK = 0
+FAILED = 1
 STOPPED = 2
+DEFAULT_GRADE_TIMEOUT_SECONDS = 300.0
 
 
 def peer_range(repo: Path) -> str:
@@ -64,6 +69,12 @@ def _parser() -> argparse.ArgumentParser:
         default=DEFAULT_DEADLINE_SECONDS,
         help="seconds one Pi session may run before its process group is killed",
     )
+    evaluate.add_argument(
+        "--grade-timeout",
+        type=float,
+        default=DEFAULT_GRADE_TIMEOUT_SECONDS,
+        help="seconds the graders may run before their process group is killed",
+    )
     return parser
 
 
@@ -82,6 +93,8 @@ def main(argv: Sequence[str], *, probes, runs_root: Path, cwd: Path) -> int:
         return _fail("no subcommand: expected eval")
     if not math.isfinite(args.deadline) or args.deadline <= 0:
         return _fail(f"--deadline must be positive seconds, not {args.deadline:g}")
+    if not math.isfinite(args.grade_timeout) or args.grade_timeout <= 0:
+        return _fail(f"--grade-timeout must be positive seconds, not {args.grade_timeout:g}")
 
     started = probes.monotonic()
     try:
@@ -122,6 +135,10 @@ def main(argv: Sequence[str], *, probes, runs_root: Path, cwd: Path) -> int:
         {
             "suite": suite.name,
             "suite_version": suite.version,
+            "suite_digest": (
+                suite_digest(suite.data.provenance.copied) if suite.data else None
+            ),
+            "prompt_mode": suite.prompt_mode,
             "task_count": len(suite.tasks),
             "cli_version": CLI_VERSION,
             "repetition_count": 1,
@@ -144,6 +161,10 @@ def main(argv: Sequence[str], *, probes, runs_root: Path, cwd: Path) -> int:
     sessions = path / "sessions"
     failures = 0
     stopped = 0
+    redactions = 0
+    failed_grades = 0
+    grading_errors = 0
+    graded = 0
     for index, task in enumerate(suite.tasks, start=1):
         trial = path / f"trial-{index:02d}"
         session_id = f"{identifier}-trial-{index:02d}"
@@ -204,17 +225,68 @@ def main(argv: Sequence[str], *, probes, runs_root: Path, cwd: Path) -> int:
             if outcome.stderr.strip():
                 print(outcome.stderr.strip()[-400:], file=sys.stderr)
 
+        if suite.data is None:
+            continue
+        graders = _graders(suite_root / f"suite-{suite.name}")
+        verdict = grade(
+            workspace,
+            graders=graders,
+            expected=suite.data.expected,
+            runner=probes.grade_runner,
+            timeout=args.grade_timeout,
+            suite=suite.name,
+            version=suite.version,
+            copied=suite.data.provenance.copied,
+            prompt_mode=suite.prompt_mode or "",
+            base_env=probes.base_env,
+        )
+        write_verdict(trial, verdict)
+        record = {"graded_at": verdict.outcome}
+        if verdict.outcome == "graded":
+            graded += 1
+            write_trial(trial, {"status": "graded", "verdict": VERDICT_NAME})
+            if not verdict.passed:
+                failed_grades += 1
+                print(
+                    f"{trial.name}: {len(verdict.missing)} expected checks did not pass",
+                    file=sys.stderr,
+                )
+        elif verdict.outcome == "timed-out":
+            stopped += 1
+            print(
+                f"{trial.name}: grading stopped after {args.grade_timeout:g}s; "
+                f"no further trials started",
+                file=sys.stderr,
+            )
+            break
+        else:
+            grading_errors += 1
+            print(f"{trial.name}: the graders did not run", file=sys.stderr)
+            break
+
     records = read_trials(path)
     requests = aggregate_requests(records)
     elapsed = round(probes.monotonic() - started, 3)
-    exit_status = OK if failures == 0 and stopped == 0 else STOPPED
+    if stopped:
+        exit_status, status = STOPPED, "stopped"
+    elif grading_errors:
+        exit_status, status = FAILED, "grading-error"
+    elif failures:
+        exit_status, status = STOPPED, "session-ended"
+    elif failed_grades:
+        exit_status, status = FAILED, "graded"
+    else:
+        exit_status, status = OK, ("graded" if graded else "session-ended")
     write_run(
         path,
         {
-            "status": "stopped" if stopped else "session-ended",
+            "status": status,
             "trials": len(records),
             "failures": failures,
             "stopped": stopped,
+            "graded": graded,
+            "failed_grades": failed_grades,
+            "grading_errors": grading_errors,
             "model_requests": requests,
             "elapsed_seconds": elapsed,
             "counts_source": "sessions",
@@ -366,6 +438,30 @@ class RealProcess:
         return int(self._process.returncode)
 
 
+def _graders(suite_dir: Path) -> dict[str, str]:
+    """Every grader file as text, keyed by its path inside `graders/`."""
+    root = Path(suite_dir) / "graders"
+    if not root.is_dir():
+        return {}
+    return {
+        str(path.relative_to(root)): path.read_text()
+        for path in sorted(root.rglob("*"))
+        if path.is_file()
+    }
+
+
+def grade_runner(argv, *, cwd, env, timeout):
+    """Run the graders as one child, killing its group if it outlives the bound."""
+    handle = RealProcess(argv, cwd, env)
+    try:
+        out, err = handle.communicate(timeout=timeout)
+    except session.TimedOut:
+        handle.kill_group()
+        handle.communicate()
+        return -9, "the graders outlived their bound", "timed-out"
+    return handle.exit_status, (out or "") + (err or ""), "finished"
+
+
 class RealProbes:
     """The probes a real run uses. Each one is still just an attribute."""
 
@@ -389,6 +485,7 @@ class RealProbes:
         self.monotonic = time.monotonic
         self.exists = lambda path: Path(path).is_file()
         self.spawn = RealProcess
+        self.grade_runner = grade_runner
         self.base_env = dict(os.environ)
 
 

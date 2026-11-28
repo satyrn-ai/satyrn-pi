@@ -54,3 +54,28 @@ def write_job(path: Path, job: Mapping[str, object]) -> None:
 
 def write_run(path: Path, run: Mapping[str, object]) -> None:
     _write(path, "run.json", run)
+
+
+VERDICT_NAME = "verdict.json"
+
+
+def write_verdict(trial: Path, verdict) -> Path:
+    """Write `verdict.json`, atomically, with `passed` present only when grading completed."""
+    trial = Path(trial)
+    trial.mkdir(parents=True, exist_ok=True)
+    record = {
+        "suite": dict(verdict.suite),
+        "grade": dict(verdict.grade),
+        "checks": [{"id": one, "passed": passed} for one, passed in verdict.checks],
+        "missing": list(verdict.missing),
+        "outcome": verdict.outcome,
+        "environment": dict(verdict.environment),
+        "grader": dict(verdict.grader),
+    }
+    if verdict.passed is not None:
+        record["passed"] = verdict.passed
+    target = trial / VERDICT_NAME
+    temporary = target.with_suffix(".json.tmp")
+    temporary.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n")
+    temporary.replace(target)
+    return target

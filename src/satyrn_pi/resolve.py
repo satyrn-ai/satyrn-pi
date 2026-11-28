@@ -49,6 +49,7 @@ class Suite:
     version: str
     tasks: tuple[Mapping[str, str], ...]
     data: SuiteData | None = None
+    prompt_mode: str | None = None
 
 
 def parse_version(text: str) -> tuple[int, int, int]:
@@ -201,4 +202,11 @@ def resolve_suite(name: str, root: Path) -> Suite:
             data = load_suite_data(suite_dir)
         except SuiteDataError as error:
             raise ResolutionError(str(error)) from error
-    return Suite(name=declared, version=version, tasks=tuple(validated), data=data)
+    mode = manifest.get("promptMode")
+    return Suite(
+        name=declared,
+        version=version,
+        tasks=tuple(validated),
+        data=data,
+        prompt_mode=mode if isinstance(mode, str) else None,
+    )
