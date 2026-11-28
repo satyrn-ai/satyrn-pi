@@ -58,6 +58,9 @@ jobs:
       - name: Default Python suite
         run: uv run pytest
 
+      - name: Ruff
+        run: uv run ruff check .
+
       # Strict on the command line as well as in zensical.toml, so the
       # workflow's contract is readable in one place. --clean means a deleted
       # page cannot survive in `site/`.

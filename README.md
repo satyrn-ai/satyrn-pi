@@ -47,6 +47,7 @@ The default suites use no model, network or subprocess:
 npm test
 npm run check:docs
 uv run pytest
+uv run ruff check .
 ```
 
 ## Where things are
