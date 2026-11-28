@@ -110,8 +110,8 @@ def test_the_pinned_suites_load():
         data = load_suite_data(SUITES / f"suite-{name}")
         assert data.expected
         assert all(one.startswith("grader_tests/") for one in data.expected)
-        # P6.2 and P6.3 re-earn Easy's and Medium's graders; Hard's follow in P6.4.
-        assert (data.graders is not None) is (name in {"easy", "medium"}), name
+        # P6.2, P6.3 and P6.4 re-earn each suite's graders in turn.
+        assert data.graders is not None, name
 
 
 def _suite_manifest(root, name="x"):
