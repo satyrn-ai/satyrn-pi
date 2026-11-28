@@ -41,10 +41,11 @@ def test_complaints_board_renders_add_complaint_form():
     document = parse(client.get("/complaints").text)
     controls = document.select("input, textarea, button")
 
+    # The preserved contract: the action may be absent or empty, since a form posting to its
+    # own URL is a valid reading of the roadmap. Rejecting that would fail a correct solution.
     assert any(
-        form.attr("method") is not None
-        and form.attr("method").casefold() == "post"
-        and (form.attr("action") or "").endswith("/complaints")
+        form.attr("action") in {None, "", "/complaints"}
+        and (form.attr("method") or "").lower() == "post"
         for form in document.select("form")
     )
     assert any(
