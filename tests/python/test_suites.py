@@ -110,8 +110,8 @@ def test_the_pinned_suites_load():
         data = load_suite_data(SUITES / f"suite-{name}")
         assert data.expected
         assert all(one.startswith("grader_tests/") for one in data.expected)
-        # P6.2 re-earns Easy's graders; Medium's and Hard's follow in P6.3 and P6.4.
-        assert (data.graders is not None) is (name == "easy"), name
+        # P6.2 and P6.3 re-earn Easy's and Medium's graders; Hard's follow in P6.4.
+        assert (data.graders is not None) is (name in {"easy", "medium"}), name
 
 
 def _suite_manifest(root, name="x"):
@@ -173,3 +173,24 @@ def test_a_manifest_that_is_not_an_object_is_refused_by_resolve():
         (suite / "SOURCES.json").write_text("null")
         with pytest.raises(ResolutionError, match="not an object"):
             resolve_suite("x", root)
+
+
+def test_every_expected_check_names_a_graded_test():
+    """The preserved list must name tests the graders actually define, or nothing runs."""
+    import ast
+
+    for name in NAMES:
+        data = load_suite_data(SUITES / f"suite-{name}")
+        if data.graders is None:
+            continue
+        defined: dict[str, set[str]] = {}
+        for path in sorted(data.graders.glob("*.py")):
+            tree = ast.parse(path.read_text())
+            defined[path.name] = {
+                node.name for node in tree.body if isinstance(node, ast.FunctionDef)
+            }
+        for identifier in data.expected:
+            module, _, test = identifier.partition("::")
+            module = module.rsplit("/", 1)[-1]
+            assert module in defined, f"{name}: no {module}"
+            assert test in defined[module], f"{name}: {module} defines no {test}"

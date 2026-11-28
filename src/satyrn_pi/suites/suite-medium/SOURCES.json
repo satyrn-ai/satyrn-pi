@@ -1,5 +1,12 @@
 {
   "authored": [
+    "graders/_contract.py",
+    "graders/_seed.py",
+    "graders/pytest.ini",
+    "graders/test_phase1_home.py",
+    "graders/test_phase2_board.py",
+    "graders/test_phase3_add.py",
+    "graders/test_phase4_resolve_reopen.py",
     "suite.json"
   ],
   "commit": "0e4a9b6859cbe447adbca537c5738f24a862d214",
