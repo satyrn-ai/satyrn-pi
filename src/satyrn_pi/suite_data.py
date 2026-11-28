@@ -50,14 +50,18 @@ def _manifest(suite_dir: Path) -> dict:
         manifest = json.loads(path.read_text())
     except json.JSONDecodeError as error:
         raise SuiteDataError(f"{path} is not JSON: {error}") from error
+    if not isinstance(manifest, dict):
+        raise SuiteDataError(f"{path} is not an object")
     missing = [key for key in MANIFEST_KEYS if key not in manifest]
     if missing:
         raise SuiteDataError(f"{path} is missing {', '.join(missing)}")
     for key in ("copied", "reference"):
         if not isinstance(manifest[key], dict):
             raise SuiteDataError(f"{path} {key} is not an object")
-    if not isinstance(manifest["authored"], list):
-        raise SuiteDataError(f"{path} authored is not a list")
+    if not isinstance(manifest["authored"], list) or not all(
+        isinstance(one, str) for one in manifest["authored"]
+    ):
+        raise SuiteDataError(f"{path} authored is not a list of strings")
     return manifest
 
 
@@ -111,16 +115,21 @@ def load_suite_data(suite_dir: Path) -> SuiteData:
     manifest = _manifest(suite_dir)
     copied = manifest["copied"]
     on_disk = {
-        str(path.relative_to(source))
-        for path in source.rglob("*")
+        str(path.relative_to(suite_dir))
+        for path in suite_dir.rglob("*")
         if path.is_file()
-    }
-    stray = sorted(on_disk - set(copied))
+    } - {SOURCES_NAME}
+    expected = {f"{SOURCE_DIR}/{relative}" for relative in copied} | set(manifest["authored"])
+    stray = sorted(on_disk - expected)
     if stray:
-        raise SuiteDataError(f"{source} has files the manifest does not name: {', '.join(stray)}")
-    missing = sorted(set(copied) - on_disk)
+        raise SuiteDataError(
+            f"{suite_dir} has stray files the manifest does not name: {', '.join(stray)}"
+        )
+    missing = sorted(expected - on_disk)
     if missing:
-        raise SuiteDataError(f"{source} is missing files the manifest names: {', '.join(missing)}")
+        raise SuiteDataError(
+            f"{suite_dir} is missing files the manifest names: {', '.join(missing)}"
+        )
     ids = _expected_ids(source)
     graders_dir = suite_dir / GRADERS_DIR
     graders = graders_dir if graders_dir.is_dir() else None
