@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Grade each finished trial: the graders run from a copy outside the workspace with the
+  workspace as their working directory, under a bound, and leave a `verdict.json` whose
+  grade identity hashes the expected checks, the graders and the stable settings rather
+  than the result. Easy's four preserved checks are re-earned and reject the broken
+  witness.
 - Ship the Easy, Medium and Hard eval suites inside the Python package: the
   fixtures, prompts and expected checks copied byte-verbatim from
   `mellum-worker` `0e4a9b68`, with a manifest that hashes every copied file and
