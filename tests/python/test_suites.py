@@ -59,7 +59,8 @@ def build(tmp_path, *, copied=("base/app.py", "expected.json"),
     (root / "SOURCES.json").write_text(json.dumps({
         "repository": "andrevanzuydam/mellum-worker", "commit": "c", "hash": "sha256",
         "copied": {relative: "0" * 64 for relative in copied},
-        "reference": {"grader/t.py": "0" * 64}, "authored": ["suite.json"],
+        "reference": {"grader/t.py": "0" * 64},
+        "authored": ["suite.json"] + [f"graders/{module}" for module in graders],
     }))
     (root / "suite.json").write_text("{}")
     return root
@@ -142,3 +143,32 @@ def test_a_fixture_shaped_suite_still_resolves_without_data():
         _suite_manifest(root / "suite-x")
         suite = resolve_suite("x", root)
         assert suite.data is None
+
+
+def test_a_suite_root_file_the_manifest_does_not_name_is_refused(tmp_path):
+    root = build(tmp_path)
+    (root / "notes.txt").write_text("x")
+    with pytest.raises(SuiteDataError, match="manifest does not name"):
+        load_suite_data(root)
+
+
+def test_an_authored_entry_with_no_file_is_refused(tmp_path):
+    root = build(tmp_path)
+    manifest = json.loads((root / "SOURCES.json").read_text())
+    manifest["authored"].append("ghost.json")
+    (root / "SOURCES.json").write_text(json.dumps(manifest))
+    with pytest.raises(SuiteDataError, match="missing files the manifest names"):
+        load_suite_data(root)
+
+
+def test_a_manifest_that_is_not_an_object_is_refused_by_resolve():
+    import tempfile
+    from satyrn_pi.resolve import ResolutionError, resolve_suite
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp)
+        suite = _suite_manifest(root / "suite-x")
+        (suite / "source").mkdir()
+        (suite / "source" / "a.py").write_text("x")
+        (suite / "SOURCES.json").write_text("null")
+        with pytest.raises(ResolutionError, match="not an object"):
+            resolve_suite("x", root)
