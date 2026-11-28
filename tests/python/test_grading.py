@@ -114,3 +114,113 @@ def test_a_suite_digest_ignores_the_order_of_the_copied_map():
     two = suite_digest({"expected.json": "b" * 64, "base/app.py": "a" * 64})
     assert one == two
     assert suite_digest({"base/app.py": "a" * 64, "expected.json": "c" * 64}) != one
+
+
+from pathlib import Path
+
+from satyrn_pi.grading import Verdict, grade
+
+GRADER_FILES = {
+    "pytest.ini": "[pytest]\n",
+    "test_phase1_home.py": "def test_home_has_html5_doctype():\n    assert True\n",
+}
+MANIFEST = {"base/app.py": "a" * 64, "expected.json": "b" * 64}
+
+
+class RecordingRunner:
+    def __init__(self, returncode=0, output="", outcome="finished"):
+        self.returncode, self.output, self.outcome = returncode, output, outcome
+        self.calls = []
+
+    def __call__(self, argv, cwd, env, timeout):
+        self.calls.append({"argv": list(argv), "cwd": Path(cwd), "env": dict(env),
+                           "timeout": timeout})
+        return self.returncode, self.output, self.outcome
+
+
+def all_passed():
+    return "".join(f"PASSED ../../tmp/x/grader_tests/test_phase1_home.py::{one.split('::')[1]}\n"
+                   for one in ALL_FOUR)
+
+
+def grade_with(tmp_path, runner, **overrides):
+    workspace = tmp_path / "workspace"
+    workspace.mkdir(exist_ok=True)
+    arguments = dict(
+        graders=GRADER_FILES, expected=ALL_FOUR, runner=runner, timeout=300.0,
+        base_env={"PYTEST_ADDOPTS": "-k nothing", "PYTEST_PLUGINS": "evil", "PATH": "/usr/bin"},
+        suite="easy", version="1", copied=MANIFEST, prompt_mode="joined",
+    )
+    arguments.update(overrides)
+    return grade(workspace, **arguments)
+
+
+def test_a_passing_run_is_graded_and_passed(tmp_path):
+    verdict = grade_with(tmp_path, RecordingRunner(output=all_passed()))
+    assert verdict.outcome == "graded"
+    assert verdict.passed is True
+    assert verdict.missing == ()
+    assert verdict.suite["digest"] == suite_digest(MANIFEST)
+    assert verdict.suite["promptMode"] == "joined"
+    assert verdict.grade["id"] == "easy/inherited/1"
+    assert verdict.grade["primary"] is True
+
+
+def test_a_subset_leaves_the_rest_missing_and_unpassed(tmp_path):
+    output = "".join(f"PASSED ../../x/grader_tests/test_phase1_home.py::{one.split('::')[1]}\n"
+                     for one in ALL_FOUR[:2])
+    verdict = grade_with(tmp_path, RecordingRunner(returncode=1, output=output))
+    assert verdict.outcome == "graded"
+    assert verdict.passed is False
+    assert set(verdict.missing) == set(ALL_FOUR[2:])
+
+
+def test_a_timeout_is_its_own_outcome_with_no_passed(tmp_path):
+    verdict = grade_with(tmp_path, RecordingRunner(outcome="timed-out"))
+    assert verdict.outcome == "timed-out"
+    assert verdict.passed is None
+    assert set(verdict.missing) == set(ALL_FOUR)
+
+
+def test_a_collection_error_is_a_grader_error(tmp_path):
+    verdict = grade_with(tmp_path, RecordingRunner(returncode=2, output="1 error during collection"))
+    assert verdict.outcome == "grader-error"
+    assert verdict.passed is None
+
+
+def test_the_run_happens_outside_the_workspace_in_the_workspace_cwd(tmp_path):
+    runner = RecordingRunner(output=all_passed())
+    grade_with(tmp_path, runner)
+    call = runner.calls[0]
+    assert call["cwd"] == tmp_path / "workspace"
+    copy = [one for one in call["argv"] if one.endswith("grader_tests")]
+    assert copy, call["argv"]
+    assert tmp_path / "workspace" not in Path(copy[0]).parents
+    assert "grader_tests" in Path(copy[0]).parts
+
+
+def test_the_argv_and_environment_carry_the_isolation(tmp_path):
+    runner = RecordingRunner(output=all_passed())
+    grade_with(tmp_path, runner)
+    argv, env = runner.calls[0]["argv"], runner.calls[0]["env"]
+    assert "-c" in argv and any(one.endswith("pytest.ini") for one in argv)
+    assert "--confcutdir" in argv
+    assert "-p" in argv and "no:cacheprovider" in argv
+    assert env["PYTHONPATH"].split(":")[0] == str(tmp_path / "workspace")
+    assert "PYTEST_ADDOPTS" not in env and "PYTEST_PLUGINS" not in env
+    assert env["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] == "1"
+    assert env["PATH"] == "/usr/bin"
+
+
+def test_the_copy_is_removed_and_the_workspace_untouched(tmp_path):
+    runner = RecordingRunner(output=all_passed())
+    grade_with(tmp_path, runner)
+    copy = Path([one for one in runner.calls[0]["argv"] if one.endswith("grader_tests")][0])
+    assert not copy.exists()
+    assert list((tmp_path / "workspace").iterdir()) == []
+
+
+def test_an_identity_is_stable_across_two_identical_runs(tmp_path):
+    first = grade_with(tmp_path, RecordingRunner(output=all_passed()))
+    second = grade_with(tmp_path, RecordingRunner(output=all_passed()))
+    assert first.grade["hash"] == second.grade["hash"]
