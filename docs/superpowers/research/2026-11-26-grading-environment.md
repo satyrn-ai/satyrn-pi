@@ -67,22 +67,33 @@ scoring guide says so.
 
 ## Pytest isolation
 
-Grading runs after the session, outside the workspace. The suite's `graders/` is
-copied to a temporary directory that becomes the working directory, and the workspace
-sits on `PYTHONPATH` so the candidate's `app` is what the graders import. The
-workspace therefore holds no grader files at all — the source instead copies them to
-`<workspace>/grader_tests`, which BRIEF's boundary forbids and this note records as a
+Grading runs after the session. The suite's `graders/` is copied to a temporary
+directory, so the workspace holds no grader files at all — the source instead copies them
+to `<workspace>/grader_tests`, which BRIEF's boundary forbids and this note records as a
 deliberate difference from the source execution path.
+
+The run's working directory, though, is the workspace. PYTHONPATH fixes imports and
+nothing else: the preserved applications resolve their own files relative to the process,
+so Easy's `Jinja2Templates(directory="templates")` and Hard's `sqlite3.connect("data.db")`
+are broken from any other directory. Reproduced during P6.1's review on the copied
+known-good fixtures — reported by the reviewer, not re-run here: from a temporary cwd Easy
+raises `TemplateNotFound` and Hard raises `OperationalError: no such table: tickets`, while
+both endpoints answer HTTP 200 from the workspace's cwd. The code reads the same way, since
+both paths are relative. Isolation comes from the configuration layer, not the working
+directory.
 
 Disabling configuration discovery is not enough, because the worker controls the
 workspace. The grading run must:
 
 - never read the workspace's `conftest.py`, `pyproject.toml`, `pytest.ini` or
-  `setup.cfg`;
+  `setup.cfg`: `-c <grader copy>/pytest.ini` names the configuration outright, so
+  discovery never runs, and `--confcutdir=<grader copy>` stops conftest collection
+  ascending into the workspace from the collected files;
 - drop inherited `PYTEST_ADDOPTS` and `PYTEST_PLUGINS` rather than pass them through;
-- disable plugin autoloading, so an installed plugin cannot change collection;
+- set `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`, so an installed plugin cannot change collection;
+- put the workspace first on `PYTHONPATH`, so the graded `app` is the candidate's;
 - record the interpreter, argv, working directory and complete environment in the
-  verdict, and hash the argv and environment into the grade.
+  verdict — as evidence, not as grade identity (below).
 
 A hostile witness in P6.5 proves a workspace `conftest.py`, a workspace
 `pyproject.toml` and an inherited `PYTEST_ADDOPTS` cannot change a verdict.
@@ -94,10 +105,17 @@ ends the session, not the grader. The runner takes a timeout; on expiry the adap
 kills the process group, and an interrupted run does the same cleanup.
 
 `outcome` is `graded`, `timed-out` or `grader-error`, and only `graded` sets `passed`
-or moves `trial.json` to `graded`. A time-out or error writes the record, leaves the
-trial at `session-ended` — never inventing a verdict or a score — ends the run as
-`stopped`, and starts no further trial. A trial already `stopped` is never graded;
-`trial.py` refuses to leave a final status.
+or moves `trial.json` to `graded`. The two failures are told apart by what ended the run,
+because they mean different things to the person reading it:
+
+- **`timed-out`** — the run is `stopped` with exit 2; the trial stays `session-ended` and
+  ungraded; no further trial starts.
+- **`grader-error`** — the run is `grading-error` with exit 1; the trial stays
+  `session-ended` and ungraded; no further trial starts either, because a grader that
+  raises for one workspace is a defect in the grading setup, not a property of that
+  workspace.
+
+A trial already `stopped` is never graded; `trial.py` refuses to leave a final status.
 
 ## Exit status
 
@@ -108,7 +126,7 @@ without changing the existing meaning:
 | --- | --- | --- | --- |
 | every trial graded and passed | `graded` | `graded` | 0 |
 | a completed grade fails its primary checks | `graded` | `graded` | 1 |
-| grader error or no grader ran | `session-ended` | `graded` | 1 |
+| grader error or no grader ran | `session-ended` | `grading-error` | 1 |
 | deadline or grader time-out | `stopped` / `session-ended` | `stopped` | 2 |
 
 ## Weight
@@ -125,6 +143,9 @@ graders are neither.
 ## The verdict
 
 `verdict.json` sits beside `trial.json` and separates what was graded from how it ran.
+`job.json` carries the rest of that identity: the suite name and version, the digest of its
+`copied` map (a hash over the sorted path and digest pairs), and `promptMode`, so a record
+says which fixtures were graded and whether the instruction was joined or staged.
 
 | Field | Contents |
 | --- | --- |
@@ -136,9 +157,19 @@ graders are neither.
 | `environment` | interpreter, argv, working directory, pytest environment |
 | `grader` | copied-from path and per-file SHA-256 |
 
-A grade's hash covers `checks`, the grader hashes, the argv and the environment — not the
-feedback rule, which carries its own version and hash. The two are separate claims: a message
-can change what the agent does next without changing what its finished work earned.
+A grade's hash covers three things and nothing else:
+
+- the expected ID list, in order;
+- every grader file's path and contents;
+- the stable execution settings — interpreter identity, the `pytest.ini` contents, the flag
+  set, and the plugin policy.
+
+It covers no outcome and no concrete path. `checks`, `missing` and `passed` are results: a
+failing workspace graded by the same graders is the same grade. The working directory, the
+temporary copy's path and the `PYTHONPATH` are facts about one execution, recorded in
+`environment` and never hashed, or two identical runs would land in different grades. The
+feedback rule is separate again, carrying its own version and hash: a message can change what
+the agent does next without changing what its finished work earned.
 
 ## Left to the builder
 
