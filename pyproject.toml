@@ -21,3 +21,6 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests/python"]
+# The fixtures are data, not tests: a suite's graders live there for the loader to read, and
+# collecting them would both run them and leave a __pycache__ inside the suite a test grades.
+norecursedirs = ["fixtures"]

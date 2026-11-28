@@ -1,0 +1,13 @@
+{
+  "name": "graded",
+  "version": "1",
+  "promptMode": "joined",
+  "tasks": [
+    {
+      "id": "alpha",
+      "instructions": "Make one check pass.",
+      "fixture": "source",
+      "verification": "The preserved check in source/expected.json."
+    }
+  ]
+}
