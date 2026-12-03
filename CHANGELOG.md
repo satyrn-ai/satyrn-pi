@@ -54,3 +54,7 @@
   Reopen the accessibility-statement entry, whose condition this page meets.
 - Split phase 5 into four stacked cycles, P5.1 to P5.4: resolution and records
   proved with fixtures, workspace preparation, the Pi child, then its deadline.
+- Getting Started creates `~/models` before downloading into it, states a 16 GB
+  memory minimum drawn from two observed machines, and leaves room in
+  `max_tokens` for an answer after the model's reasoning; a check now fails any
+  page that writes into a directory it never creates.
