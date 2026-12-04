@@ -1,0 +1,33 @@
+name: Release
+
+on:
+  release:
+    types: [published]
+
+env:
+  python-version: "3.14"
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    environment: pypi
+    permissions:
+      id-token: write # IMPORTANT: this permission is mandatory for trusted publishing
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          python-version: ${{ env.python-version }}
+
+      - name: Set up Python
+        run: uv python install
+
+      - name: Build and publish
+        run: |
+          uv build
+          uv publish
