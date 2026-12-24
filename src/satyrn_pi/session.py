@@ -121,8 +121,10 @@ def write_agent_profile(directory: Path, *, base_url: str, model: str) -> None:
         }
     }
     settings = {"defaultProvider": PROVIDER, "defaultModel": model}
-    (directory / "models.json").write_text(json.dumps(profile, indent=2) + "\n")
-    (directory / "settings.json").write_text(json.dumps(settings, indent=2) + "\n")
+    (directory / "models.json").write_text(json.dumps(profile, indent=2) + "\n", encoding="utf-8")
+    (directory / "settings.json").write_text(
+        json.dumps(settings, indent=2) + "\n", encoding="utf-8"
+    )
 
 
 def collect_trajectory(session_dir: Path, session_id: str, trial: Path) -> Path | None:
@@ -139,7 +141,7 @@ def collect_trajectory(session_dir: Path, session_id: str, trial: Path) -> Path 
 def count_requests(trajectory: Path) -> int:
     """One assistant message is one model response; tool results are not."""
     requests = 0
-    for line in Path(trajectory).read_text().splitlines():
+    for line in Path(trajectory).read_text(encoding="utf-8").splitlines():
         if not line.strip():
             continue
         try:

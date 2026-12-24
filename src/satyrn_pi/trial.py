@@ -23,7 +23,7 @@ def write_trial(trial: Path, update: Mapping[str, object]) -> None:
     target = trial / "trial.json"
     existing: dict[str, object] = {}
     if target.is_file():
-        existing = json.loads(target.read_text())
+        existing = json.loads(target.read_text(encoding="utf-8"))
     previous = existing.get("status")
     merged = {**existing, **update}
     status = merged.get("status")
@@ -38,5 +38,5 @@ def write_trial(trial: Path, update: Mapping[str, object]) -> None:
                 f"a trial at {status!r} cannot carry {', '.join(leaked)}"
             )
     temporary = target.with_suffix(".json.tmp")
-    temporary.write_text(json.dumps(merged, indent=2, sort_keys=True) + "\n")
+    temporary.write_text(json.dumps(merged, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     temporary.replace(target)

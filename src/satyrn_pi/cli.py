@@ -18,6 +18,7 @@ from typing import Sequence
 
 from . import __version__
 from . import session
+from . import windows
 from .grading import DEFAULT_INTERPRETER, grade, suite_digest
 from .records import (
     VERDICT_NAME,
@@ -39,6 +40,8 @@ DEFAULT_MODEL = "Mellum2.1-12B-A2.5B-Thinking"
 DEFAULT_DEADLINE_SECONDS = 300.0
 PEER_PACKAGE = "@earendil-works/pi-coding-agent"
 
+ON_WINDOWS = os.name == "nt"
+
 OK = 0
 FAILED = 1
 STOPPED = 2
@@ -47,13 +50,18 @@ DEFAULT_GRADE_TIMEOUT_SECONDS = 300.0
 
 def peer_range(repo: Path) -> str:
     """The range this package promises an installer, read from the manifest."""
-    manifest = json.loads((Path(repo) / "package.json").read_text())
+    manifest = json.loads((Path(repo) / "package.json").read_text(encoding="utf-8"))
     return manifest["peerDependencies"][PEER_PACKAGE]
 
 
 def project_pi(repo: Path) -> Path:
     """The pinned install `npm ci` provides; absent until setup has run."""
-    return Path(repo) / "node_modules" / ".bin" / "pi"
+    return runnable_pi(Path(repo) / "node_modules" / ".bin" / "pi")
+
+
+def runnable_pi(shim: Path) -> Path:
+    """The file to start: npm links it on POSIX, and only names it on Windows."""
+    return windows.shim_target(shim, PEER_PACKAGE, "pi") if ON_WINDOWS else shim
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -191,7 +199,7 @@ def main(argv: Sequence[str], *, probes, runs_root: Path, cwd: Path) -> int:
             binary=pi.path,
             trial=trial,
             workspace=workspace,
-            prompt=(trial / PROMPT_NAME).read_text().strip(),
+            prompt=(trial / PROMPT_NAME).read_text(encoding="utf-8").strip(),
             session_id=session_id,
             session_dir=sessions,
             agent_dir=agent_dir,
@@ -324,7 +332,7 @@ def _declares_worker(manifest: Path) -> bool:
     if not manifest.is_file():
         return False
     try:
-        data = json.loads(manifest.read_text())
+        data = json.loads(manifest.read_text(encoding="utf-8"))
     except json.JSONDecodeError:
         return False
     if not isinstance(data, dict):
@@ -340,7 +348,7 @@ def version_beside(binary: Path) -> str:
         if not manifest.is_file():
             continue
         try:
-            version = json.loads(manifest.read_text()).get("version")
+            version = json.loads(manifest.read_text(encoding="utf-8")).get("version")
         except json.JSONDecodeError as error:
             raise ResolutionError(f"{manifest} is not valid JSON: {error}") from error
         if isinstance(version, str) and version.strip():
@@ -404,21 +412,27 @@ def kill_group(pid: int) -> None:
 
 
 class RealProcess:
-    """The one place a child is started. It leads its own session, so the deadline and an interrupt kill the group by pid."""
+    """The one place a child is started.
+
+    It leads its own session, or on Windows its own job, so the deadline and an
+    interrupt kill everything it started.
+    """
 
     def __init__(self, argv, cwd: Path, env) -> None:
         import subprocess
 
         self._process = subprocess.Popen(
-            list(argv),
+            windows.launch_argv(argv) if ON_WINDOWS else list(argv),
             cwd=str(cwd),
             env=dict(env),
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
-            text=True,
+            encoding="utf-8",
+            errors="replace",
             start_new_session=True,
         )
+        self._job = windows.Job(int(self._process._handle)) if ON_WINDOWS else None
 
     def communicate(self, timeout: float | None = None) -> tuple[str, str]:
         """Wait, translating the child's timeout into the boundary's own signal."""
@@ -431,7 +445,10 @@ class RealProcess:
 
     def kill_group(self) -> None:
         """Kill everything the child started, not only the child."""
-        kill_group(self._process.pid)
+        if self._job is not None:
+            self._job.kill()
+        else:
+            kill_group(self._process.pid)
 
     @property
     def exit_status(self) -> int:
@@ -444,7 +461,7 @@ def _graders(suite_dir: Path) -> dict[str, str]:
     if not root.is_dir():
         return {}
     return {
-        str(path.relative_to(root)): path.read_text()
+        path.relative_to(root).as_posix(): path.read_text(encoding="utf-8")
         for path in sorted(root.rglob("*"))
         if path.is_file()
     }
@@ -474,7 +491,7 @@ class RealProbes:
         path_pi = shutil.which("pi")
         self.pi_candidates = [("project", project_pi(cwd))]
         if path_pi:
-            self.pi_candidates.append(("path", Path(path_pi)))
+            self.pi_candidates.append(("path", runnable_pi(Path(path_pi))))
         self.version_of = version_beside
         self.server_health = server_health
         self.server_models = server_models

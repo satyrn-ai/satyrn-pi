@@ -47,7 +47,7 @@ def _manifest(suite_dir: Path) -> dict:
     if not path.is_file():
         raise SuiteDataError(f"{path} is missing")
     try:
-        manifest = json.loads(path.read_text())
+        manifest = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as error:
         raise SuiteDataError(f"{path} is not JSON: {error}") from error
     if not isinstance(manifest, dict):
@@ -70,7 +70,7 @@ def _expected_ids(source: Path) -> tuple[str, ...]:
     if not path.is_file():
         return ()
     try:
-        ids = json.loads(path.read_text())
+        ids = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as error:
         raise SuiteDataError(f"{path} is not JSON: {error}") from error
     if not isinstance(ids, list) or not all(isinstance(one, str) for one in ids):
@@ -115,7 +115,7 @@ def load_suite_data(suite_dir: Path) -> SuiteData:
     manifest = _manifest(suite_dir)
     copied = manifest["copied"]
     on_disk = {
-        str(path.relative_to(suite_dir))
+        path.relative_to(suite_dir).as_posix()
         for path in suite_dir.rglob("*")
         if path.is_file()
     } - {SOURCES_NAME}

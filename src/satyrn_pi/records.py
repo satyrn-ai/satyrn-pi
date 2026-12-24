@@ -30,7 +30,7 @@ def job_path(runs: Path, suite: Suite, identifier: str) -> Path:
 def read_trials(job: Path) -> list[Mapping[str, object]]:
     """The trial records this job wrote, in trial order, as the source of its counts."""
     return [
-        json.loads(path.read_text())
+        json.loads(path.read_text(encoding="utf-8"))
         for path in sorted(Path(job).glob("trial-*/trial.json"))
     ]
 
@@ -44,7 +44,7 @@ def _write(path: Path, name: str, payload: Mapping[str, object]) -> None:
     path.mkdir(parents=True, exist_ok=True)
     target = path / name
     temporary = target.with_suffix(f"{target.suffix}.tmp")
-    temporary.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
+    temporary.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     temporary.replace(target)
 
 
@@ -76,6 +76,6 @@ def write_verdict(trial: Path, verdict) -> Path:
         record["passed"] = verdict.passed
     target = trial / VERDICT_NAME
     temporary = target.with_suffix(".json.tmp")
-    temporary.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n")
+    temporary.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     temporary.replace(target)
     return target

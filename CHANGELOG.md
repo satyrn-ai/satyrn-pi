@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Run eval on Windows: suites load, Pi starts through `node` so its prompt arrives
+  whole, checks reported with backslash paths count, and the deadline kills
+  everything the child started. Text is read and written as UTF-8, and
+  `.gitattributes` keeps line endings the same on every platform.
 - Re-earn Hard's thirty-four checks, including the six that read the suite's migrated
   `data.db`, and qualify them against both witnesses: known-good passes all thirty-four
   and the preserved broken tree fails exactly the two reporting checks.

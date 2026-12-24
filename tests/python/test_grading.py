@@ -1,6 +1,7 @@
 """Judging a grading run: what pytest reported, and what it means."""
 
 import json
+import os
 
 import pytest
 
@@ -17,6 +18,13 @@ COPIED = "../../tmp/x/grader_tests/test_phase1_home.py"
 
 def test_the_pinned_ids_are_the_four_checks():
     assert len(ALL_FOUR) == 4
+
+
+def test_a_path_reported_with_backslashes_matches_too():
+    windows = COPIED.replace("/", "\\")
+    judgement = judge((RETURNS_200,), f"PASSED {windows}::{RETURNS_200.split('::')[1]}\n", 0)
+    assert judgement.missing == ()
+    assert judgement.passed is True
 
 
 def test_a_reported_path_matches_by_its_module_basename():
@@ -208,7 +216,7 @@ def test_the_argv_and_environment_carry_the_isolation(tmp_path):
     assert "-c" in argv and any(one.endswith("pytest.ini") for one in argv)
     assert "--confcutdir" in argv
     assert "-p" in argv and "no:cacheprovider" in argv
-    assert env["PYTHONPATH"].split(":")[0] == str(tmp_path / "workspace")
+    assert env["PYTHONPATH"].split(os.pathsep)[0] == str(tmp_path / "workspace")
     assert "PYTEST_ADDOPTS" not in env and "PYTEST_PLUGINS" not in env
     assert env["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] == "1"
     assert env["PATH"] == "/usr/bin"

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
 import tempfile
 from dataclasses import dataclass
@@ -34,7 +35,7 @@ class Judgement:
 def _key(identifier: str) -> tuple[str, str]:
     """The module's basename and the test name: pytest reports paths relative to its cwd."""
     module, _, test = identifier.partition("::")
-    return module.rsplit("/", 1)[-1], test
+    return module.replace("\\", "/").rsplit("/", 1)[-1], test
 
 
 def reported(output: str) -> dict[tuple[str, str], bool]:
@@ -118,7 +119,7 @@ class Verdict:
 def _environment(workspace: Path, base_env: Mapping[str, str]) -> dict:
     env = {key: value for key, value in base_env.items() if key not in DROPPED_ENV}
     existing = env.get("PYTHONPATH")
-    env["PYTHONPATH"] = str(workspace) if not existing else f"{workspace}:{existing}"
+    env["PYTHONPATH"] = str(workspace) if not existing else f"{workspace}{os.pathsep}{existing}"
     env["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
     return env
 
@@ -167,7 +168,7 @@ def grade(
         for relative, text in graders.items():
             target = copy / relative
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(text)
+            target.write_text(text, encoding="utf-8")
         argv = _argv(interpreter, copy, workspace)
         env = _environment(workspace, base_env or {})
         returncode, output, ran = runner(argv, cwd=workspace, env=env, timeout=timeout)

@@ -144,7 +144,7 @@ def test_an_absent_candidate_is_skipped_not_used() -> None:
         candidates=[("project", Path("/missing/pi")), ("path", Path("/p/pi"))],
         version_of=lambda _: "1.5.2",
         peer_range="^1.1.0",
-        exists=lambda path: str(path) == "/p/pi",
+        exists=lambda path: path == Path("/p/pi"),
     )
     assert resolved.path == Path("/p/pi")
 

@@ -39,14 +39,14 @@ def test_the_prompt_is_last_and_fenced_from_options() -> None:
 def test_the_argv_carries_the_session_id_and_the_shared_directory() -> None:
     built = argv()
     assert built[built.index("--session-id") + 1] == "job-01"
-    assert built[built.index("--session-dir") + 1] == "/j/sessions"
+    assert built[built.index("--session-dir") + 1] == str(Path("/j/sessions"))
 
 
 def test_extensions_load_in_the_order_given() -> None:
     built = argv(extensions=[WORKER, RECORDER])
     positions = [index for index, item in enumerate(built) if item in ("-e", "--extension")]
     loaded = [built[index + 1] for index in positions]
-    assert loaded == ["/w/worker.ts", "/w/recorder.ts"]
+    assert loaded == [str(WORKER), str(RECORDER)]
 
 
 def test_discovery_is_off_so_the_list_is_the_whole_list() -> None:
@@ -62,7 +62,7 @@ def test_the_pinned_model_is_named_explicitly() -> None:
 def test_the_environment_points_at_the_private_agent_directory() -> None:
     base = {"PATH": "/bin", "HOME": "/home/someone"}
     env = session.session_env(base, agent_dir=Path("/t/agent"))
-    assert env["PI_CODING_AGENT_DIR"] == "/t/agent"
+    assert env["PI_CODING_AGENT_DIR"] == str(Path("/t/agent"))
     assert env["PATH"] == "/bin"
 
 
@@ -191,7 +191,7 @@ def test_the_child_starts_in_the_workspace_with_its_environment(tmp_path: Path) 
     argv, cwd, env = spawned[0]
     assert cwd == tmp_path / "workspace"
     assert env["PI_CODING_AGENT_DIR"] == str(tmp_path / "agent")
-    assert argv[0] == "/p/pi"
+    assert argv[0] == str(Path("/p/pi"))
 
 
 def test_the_outcome_carries_the_exit_status_and_the_clock(tmp_path: Path) -> None:

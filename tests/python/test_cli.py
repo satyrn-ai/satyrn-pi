@@ -495,7 +495,7 @@ def test_every_trial_shares_one_session_directory_with_its_own_id(
     directories = {call[0][call[0].index("--session-dir") + 1] for call in calls}
     identifiers = {call[0][call[0].index("--session-id") + 1] for call in calls}
     assert len(directories) == 1
-    assert directories.pop().endswith("/sessions")
+    assert Path(directories.pop()).name == "sessions"
     assert len(identifiers) == len(calls) == 3
 
 
@@ -569,16 +569,20 @@ def test_the_group_kill_signals_the_child_pid_directly(monkeypatch) -> None:
     import signal
 
     calls: list[tuple[int, int]] = []
-    monkeypatch.setattr(cli.os, "killpg", lambda pid, sig: calls.append((pid, sig)))
+    monkeypatch.setattr(cli.os, "killpg", lambda pid, sig: calls.append((pid, sig)), raising=False)
+    monkeypatch.setattr(signal, "SIGKILL", 9, raising=False)
     cli.kill_group(4321)
-    assert calls == [(4321, signal.SIGKILL)]
+    assert calls == [(4321, 9)]
 
 
 def test_a_group_that_is_already_gone_is_not_an_error(monkeypatch) -> None:
+    import signal
+
     def gone(pid: int, sig: int) -> None:
         raise ProcessLookupError
 
-    monkeypatch.setattr(cli.os, "killpg", gone)
+    monkeypatch.setattr(cli.os, "killpg", gone, raising=False)
+    monkeypatch.setattr(signal, "SIGKILL", 9, raising=False)
     cli.kill_group(1)
 
 

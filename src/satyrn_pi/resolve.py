@@ -95,7 +95,7 @@ def _read_json(path: Path, what: str) -> Mapping[str, object]:
     if not path.is_file():
         raise ResolutionError(f"no {what} at {path}")
     try:
-        data = json.loads(path.read_text())
+        data = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as error:
         raise ResolutionError(f"{path} is not valid JSON: {error}") from error
     if not isinstance(data, Mapping):

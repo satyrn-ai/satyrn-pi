@@ -13,7 +13,7 @@ def test_the_manifest_matches_the_copied_tree():
     for name in NAMES:
         root, source = SUITES / f"suite-{name}", SUITES / f"suite-{name}" / "source"
         copied = json.loads((root / "SOURCES.json").read_text())["copied"]
-        on_disk = {str(p.relative_to(source)) for p in source.rglob("*") if p.is_file()}
+        on_disk = {p.relative_to(source).as_posix() for p in source.rglob("*") if p.is_file()}
         assert set(copied) == on_disk, name
         for relative, digest in copied.items():
             assert hashlib.sha256((source / relative).read_bytes()).hexdigest() == digest
@@ -25,7 +25,7 @@ def test_the_instruction_is_the_prompts_joined():
         manifest = json.loads((root / "suite.json").read_text())
         task = manifest["tasks"][0]
         prompts = [
-            path.read_text().strip()
+            path.read_text(encoding="utf-8").strip()
             for path in sorted((root / "source" / "prompts").glob("*.md"))
         ]
         assert task["instructions"] == "\n\n".join(prompts), name

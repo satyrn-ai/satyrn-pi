@@ -34,7 +34,7 @@ def _deletions(fixture: Path) -> list[str]:
         return []
     return [
         line.strip()
-        for line in manifest.read_text().splitlines()
+        for line in manifest.read_text(encoding="utf-8").splitlines()
         if line.strip() and not line.strip().startswith("#")
     ]
 
@@ -77,5 +77,5 @@ def prepare(task: Mapping[str, str], suite_root: Path, trial: Path) -> Path:
     instructions = task.get("instructions")
     if not isinstance(instructions, str) or not instructions.strip():
         raise WorkspaceError(f"task {identifier} carries no instructions")
-    (trial / PROMPT_NAME).write_text(instructions.strip() + "\n")
+    (trial / PROMPT_NAME).write_text(instructions.strip() + "\n", encoding="utf-8")
     return destination
