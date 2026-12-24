@@ -1,0 +1,4 @@
+# The document checks and the hashed suites read bytes, so a checkout keeps LF everywhere.
+* text=auto eol=lf
+# Copied byte for byte and pinned by hash: never converted.
+src/satyrn_pi/suites/** -text
