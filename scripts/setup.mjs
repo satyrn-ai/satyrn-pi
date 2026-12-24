@@ -94,8 +94,22 @@ function readSettings(file) {
   }
 }
 
+// npm and pi are .cmd files on Windows, which only a shell can start. Every
+// argument here is a constant from this file, so nothing needs quoting.
+export function spawnPlan(command, args, platform = process.platform) {
+  if (platform === "win32" && ["npm", "pi"].includes(command)) {
+    return { command: [command, ...args].join(" "), args: [], shell: true };
+  }
+  return { command, args, shell: false };
+}
+
 function defaultExec(command, args, options = {}) {
-  const result = spawnSync(command, args, { stdio: "inherit", ...options });
+  const plan = spawnPlan(command, args);
+  const result = spawnSync(plan.command, plan.args, {
+    stdio: "inherit",
+    shell: plan.shell,
+    ...options,
+  });
   if (result.error) return { code: 1, error: result.error };
   return { code: result.status ?? 1 };
 }
