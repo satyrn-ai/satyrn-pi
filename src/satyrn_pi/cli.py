@@ -343,10 +343,19 @@ def _declares_worker(manifest: Path) -> bool:
 
 def version_beside(binary: Path) -> str:
     """Read the version from the manifest the binary belongs to, without running it."""
-    for parent in Path(binary).resolve().parents:
+    start = Path(binary).resolve()
+    for parent in start.parents:
         manifest = parent / "package.json"
         if not manifest.is_file():
             continue
+        if (parent / "node_modules").is_dir():
+            # A manifest with its own installed dependencies is the top of a
+            # package. Stop before it: the walk reports what owns the binary,
+            # never what owns the directory that happens to hold it. On Windows
+            # a temporary directory can sit inside this repository, whose own
+            # `package.json` would otherwise answer for a loose file and report
+            # this package's version as Pi's.
+            break
         try:
             version = json.loads(manifest.read_text(encoding="utf-8")).get("version")
         except json.JSONDecodeError as error:

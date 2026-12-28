@@ -50,6 +50,15 @@ uv run pytest
 uv run ruff check .
 ```
 
+On Windows, `TEMP` must point outside this repository. pytest puts its temporary
+directories under `TEMP`, in a folder named `pytest-of-<user>`. When `TEMP` is
+not writable, pytest uses the current directory instead, and those directories
+land inside the tree. Two checks then report them as repository content: the
+weight check counts their files against the budget in BRIEF.md, and a version
+lookup can read this repository's own manifest for a test file. If you see
+`pytest-of-<user>/` in `git status`, set `TEMP` to a writable directory outside
+the repository before you run the checks.
+
 ## Where things are
 
 - [AGENTS.md](AGENTS.md) — the rules index to read first
