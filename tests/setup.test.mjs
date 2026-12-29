@@ -12,6 +12,7 @@ import {
   findSuperpowersEntry,
   installArgs,
   runSetup,
+  spawnPlan,
 } from "../scripts/setup.mjs";
 
 const PIN = "bb92a77741419a4ab5f06e711a283343f1ada0c3";
@@ -22,6 +23,21 @@ test("SUPERPOWERS is a frozen pin", () => {
   assert.equal(SUPERPOWERS.commit, PIN);
   assert.equal(SUPERPOWERS.describe, "v7.0.0");
   assert.ok(Object.isFrozen(SUPERPOWERS));
+});
+
+test("npm and pi start through a shell on Windows only", () => {
+  assert.deepEqual(spawnPlan("npm", ["ci"], "win32"), {
+    command: "npm ci",
+    args: [],
+    shell: true,
+  });
+  for (const [command, platform] of [["npm", "linux"], ["pi", "darwin"], ["uv", "win32"]]) {
+    assert.deepEqual(spawnPlan(command, ["--version"], platform), {
+      command,
+      args: ["--version"],
+      shell: false,
+    });
+  }
 });
 
 test("findSuperpowersEntry reports absent entries", () => {

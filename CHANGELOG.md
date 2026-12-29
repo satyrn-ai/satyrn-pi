@@ -2,6 +2,25 @@
 
 ## [Unreleased]
 
+- Run eval on Windows: suites load, Pi starts through `node` so its prompt arrives
+  whole, checks reported with backslash paths count, and the deadline kills
+  everything the child started. Text is read and written as UTF-8, and
+  `.gitattributes` keeps line endings the same on every platform.
+- Re-earn Hard's thirty-four checks, including the six that read the suite's migrated
+  `data.db`, and qualify them against both witnesses: known-good passes all thirty-four
+  and the preserved broken tree fails exactly the two reporting checks.
+- Re-earn Medium's eighteen checks under their preserved module and test names, with
+  both witnesses qualifying them: known-good passes all eighteen and the preserved
+  broken tree fails exactly the three checks that assert a redirect.
+- Grade each finished trial: the graders run from a copy outside the workspace with the
+  workspace as their working directory, under a bound, and leave a `verdict.json` whose
+  grade identity hashes the expected checks, the graders and the stable settings rather
+  than the result. Easy's four preserved checks are re-earned and reject the broken
+  witness.
+- Ship the Easy, Medium and Hard eval suites inside the Python package: the
+  fixtures, prompts and expected checks copied byte-verbatim from
+  `mellum-worker` `0e4a9b68`, with a manifest that hashes every copied file and
+  names the re-earned graders as references.
 - Seed the repository from the `mellum-worker` staging tree at `44bdbd61`,
   excluding only the staging-only `README.md`.
 - Add the npm and Python package skeletons, `satyrn-pi` in both, with locked
@@ -54,3 +73,17 @@
   Reopen the accessibility-statement entry, whose condition this page meets.
 - Split phase 5 into four stacked cycles, P5.1 to P5.4: resolution and records
   proved with fixtures, workspace preparation, the Pi child, then its deadline.
+- Bound each trial's Pi session with a deadline: the child runs in its own process
+  group, a fired deadline kills the group, and the trial is recorded as `stopped`
+  rather than failed — with no verdict, and no further trials started.
+- Start each trial's Pi child in print mode: the prepared workspace as its working
+  directory, closed stdin, a private agent directory, a shared session directory,
+  explicit extensions in load order, and `session-ended` recorded with the
+  trajectory and the model requests it really made.
+- Prepare each trial's workspace from its fixture: base, variant overlay and
+  deletions, the prompt written beside the tree rather than inside it, and
+  `trial.json` at `prepared` — a status that cannot be mistaken for a result.
+- Add `satyrn-pi eval`: worker, Pi, suite and server resolved and printed, a
+  preflight health check that stops before any record exists, `job.json` and
+  `run.json` under `runs/`, and the counting rules — proven with fixtures, no
+  process and no socket. Pi resolves from the project's pinned 1.5.2 install.

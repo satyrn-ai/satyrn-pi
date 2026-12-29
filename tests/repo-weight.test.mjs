@@ -53,6 +53,18 @@ test("ignored directories are not walked", async (t) => {
   assert.equal(stats.files, 1, "node_modules content is not counted");
 });
 
+// Windows refuses symlinks to an account without the privilege, so there is nothing to test.
+async function linked(t, target, link) {
+  try {
+    await symlink(target, link);
+    return true;
+  } catch (error) {
+    if (process.platform !== "win32" || error.code !== "EPERM") throw error;
+    t.skip("this Windows account cannot create symlinks");
+    return false;
+  }
+}
+
 test("a symlink out of the tree is neither counted nor followed", async (t) => {
   const outside = await mkdtemp(path.join(tmpdir(), "satyrn-weight-out-"));
   const inside = await mkdtemp(path.join(tmpdir(), "satyrn-weight-in-"));
@@ -63,8 +75,8 @@ test("a symlink out of the tree is neither counted nor followed", async (t) => {
   await writeFile(path.join(outside, "secret-b.txt"), "y".repeat(500));
   // One real file inside, plus a symlink to the outside dir and to an outside file.
   await writeFile(path.join(inside, "real.txt"), "kept");
-  await symlink(outside, path.join(inside, "link-to-dir"));
-  await symlink(path.join(outside, "secret-a.txt"), path.join(inside, "link-to-file"));
+  if (!(await linked(t, outside, path.join(inside, "link-to-dir")))) return;
+  await linked(t, path.join(outside, "secret-a.txt"), path.join(inside, "link-to-file"));
   const stats = await walkTree(inside);
   assert.deepEqual(
     stats,
@@ -77,7 +89,7 @@ test("an in-tree symlink does not double-count its target", async (t) => {
   const dir = await mkdtemp(path.join(tmpdir(), "satyrn-weight-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   await writeFile(path.join(dir, "real.txt"), "kept");
-  await symlink(path.join(dir, "real.txt"), path.join(dir, "alias.txt"));
+  if (!(await linked(t, path.join(dir, "real.txt"), path.join(dir, "alias.txt")))) return;
   const stats = await walkTree(dir);
   assert.equal(stats.files, 1, "the target is counted once; the symlink adds nothing");
 });

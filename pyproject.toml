@@ -2,6 +2,9 @@
 requires = ["uv_build>=0.11.6,<0.12"]
 build-backend = "uv_build"
 
+[project.scripts]
+satyrn-pi = "satyrn_pi.cli:run"
+
 [project]
 name = "satyrn-pi"
 version = "0.1.0"
@@ -19,3 +22,18 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests/python"]
+# The fixtures are data, not tests: a suite's graders live there for the loader to read, and
+# collecting them would both run them and leave a __pycache__ inside the suite a test grades.
+norecursedirs = ["fixtures"]
+markers = ["integration: starts a process or installs dependencies; skipped by default"]
+
+[tool.ruff]
+# The suites are pinned copies of another repository's tree, recorded file by file in
+# each SOURCES.json. A hash check reads their bytes, so reformatting one fails the
+# manifest test. Lint them as they arrived.
+extend-exclude = ["src/satyrn_pi/suites"]
+
+[tool.ruff.lint.per-file-ignores]
+# The task fixtures are deliberately bad Python: a worker must repair them, so their
+# flaws are the content of the test.
+"tests/python/fixtures/**" = ["E722", "S110"]

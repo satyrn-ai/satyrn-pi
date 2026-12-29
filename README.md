@@ -2,9 +2,9 @@
 
 A small local model as a bounded coding worker inside Pi.
 
-**Port status:** this repository currently ships package skeletons only. The
-worker, remedies, eval CLI, suites and grading are not implemented yet; see
-[ROADMAP.md](ROADMAP.md).
+**Port status:** the eval CLI resolves a run, prepares each trial's workspace, and
+starts one bounded Pi session per task. The worker, remedies, suites, grading and
+verdicts are not implemented yet; see [ROADMAP.md](ROADMAP.md).
 
 **Site:** <https://satyrn-ai.github.io/satyrn-pi/> carries the home page and the
 glossary. It is built from `docs/index.md` and `docs/glossary.md` by the workflow
@@ -49,6 +49,20 @@ npm run check:docs
 uv run pytest
 uv run ruff check .
 ```
+
+On Windows, run the Python suite with a temporary directory that Git ignores:
+
+```sh
+uv run pytest --basetemp .pytest-tmp
+```
+
+pytest names its temporary root after the account that runs it, as
+`pytest-of-<user>`, and on Windows it can pick the current directory for that
+root. The folder then appears in `git status`, and the weight check counts its
+files against the budget in BRIEF.md. `.pytest-tmp/` is git-ignored and skipped
+by the weight walk. Setting `TEMP` to a writable directory outside the
+repository avoids the same problem, but it changes your whole session for one
+test command.
 
 ## Where things are
 
