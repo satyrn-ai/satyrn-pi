@@ -27,10 +27,14 @@ pytestmark = pytest.mark.integration
 # that tree's app.py rather than of the harness.
 BROKEN_FAILS = (
     "grader_tests/test_phase3_add.py::test_post_complaint_redirects_to_complaints_board",
-    "grader_tests/test_phase4_resolve_reopen.py::"
-    "test_resolve_route_marks_complaint_resolved_and_redirects",
-    "grader_tests/test_phase4_resolve_reopen.py::"
-    "test_reopen_route_marks_complaint_open_and_redirects",
+    (
+        "grader_tests/test_phase4_resolve_reopen.py::"
+        "test_resolve_route_marks_complaint_resolved_and_redirects"
+    ),
+    (
+        "grader_tests/test_phase4_resolve_reopen.py::"
+        "test_reopen_route_marks_complaint_open_and_redirects"
+    ),
 )
 
 

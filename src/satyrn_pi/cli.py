@@ -13,13 +13,12 @@ import math
 import os
 import sys
 import time
+from collections.abc import Sequence
+from datetime import UTC
 from pathlib import Path
-from typing import Sequence
 
-from . import __version__
-from . import session
-from . import windows
-from .grading import DEFAULT_INTERPRETER, grade, suite_digest
+from . import __version__, session, windows
+from .grading import grade, suite_digest
 from .records import (
     VERDICT_NAME,
     aggregate_requests,
@@ -169,7 +168,6 @@ def main(argv: Sequence[str], *, probes, runs_root: Path, cwd: Path) -> int:
     sessions = path / "sessions"
     failures = 0
     stopped = 0
-    redactions = 0
     failed_grades = 0
     grading_errors = 0
     graded = 0
@@ -349,12 +347,11 @@ def version_beside(binary: Path) -> str:
         if not manifest.is_file():
             continue
         if (parent / "node_modules").is_dir():
-            # A manifest with its own installed dependencies is the top of a
-            # package. Stop before it: the walk reports what owns the binary,
-            # never what owns the directory that happens to hold it. On Windows
-            # a temporary directory can sit inside this repository, whose own
-            # `package.json` would otherwise answer for a loose file and report
-            # this package's version as Pi's.
+            # A manifest with installed dependencies below it is the top of a
+            # package, so the walk stops there and reports what owns the binary.
+            # Without that stop, a temporary directory inside this repository hands
+            # the walk our own `package.json`, and a loose file answers with our
+            # version instead of Pi's.
             break
         try:
             version = json.loads(manifest.read_text(encoding="utf-8")).get("version")
@@ -421,11 +418,8 @@ def kill_group(pid: int) -> None:
 
 
 class RealProcess:
-    """The one place a child is started.
-
-    It leads its own session, or on Windows its own job, so the deadline and an
-    interrupt kill everything it started.
-    """
+    """The one place a child is started. It leads its own process group on POSIX,
+    and its own job on Windows, so the deadline reaches every process Pi started."""
 
     def __init__(self, argv, cwd: Path, env) -> None:
         import subprocess
@@ -494,7 +488,7 @@ class RealProbes:
     def __init__(self, cwd: Path) -> None:
         import os
         import shutil
-        from datetime import datetime, timezone
+        from datetime import datetime
 
         self.installed_worker = lambda: installed_worker(cwd)
         path_pi = shutil.which("pi")
@@ -507,7 +501,7 @@ class RealProbes:
         self.suite_root = Path(
             os.environ.get("SATYRN_PI_SUITES", Path(__file__).parent / "suites")
         )
-        self.now = lambda: datetime.now(timezone.utc)
+        self.now = lambda: datetime.now(UTC)
         self.monotonic = time.monotonic
         self.exists = lambda path: Path(path).is_file()
         self.spawn = RealProcess

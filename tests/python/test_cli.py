@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import itertools
 import json
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Callable, Iterator
 
 import pytest
 
@@ -96,7 +96,7 @@ class Probes:
     server_models: Callable[[str], tuple[str, ...]] = lambda _: ("Mellum2.1-12B-A2.5B-Thinking",)
     suite_root: Path = FIXTURES
     now: Callable[[], datetime] = lambda: datetime(
-        2026, 11, 24, 14, 30, 5, tzinfo=timezone.utc
+        2026, 11, 24, 14, 30, 5, tzinfo=UTC
     )
     exists: Callable[[Path], bool] = lambda _: True
     ticks: list[float] = field(default_factory=list)
@@ -217,7 +217,7 @@ def test_health_url_uses_the_origin_not_the_path() -> None:
 
 @pytest.mark.parametrize("bad", ["ftp://host/v1", "not a url", "/v1", ""])
 def test_health_url_refuses_a_non_http_base(bad: str) -> None:
-    with pytest.raises(Exception):
+    with pytest.raises(ResolutionError):
         cli.health_url(bad)
 
 
@@ -368,7 +368,7 @@ def test_each_task_gets_a_trial_with_a_workspace_and_no_verdict(tmp_path: Path) 
 
 
 def test_the_run_says_its_sessions_ended(tmp_path: Path) -> None:
-    code, _, runs = run(tmp_path, "--suite", "basic")
+    _, _, runs = run(tmp_path, "--suite", "basic")
     summary = json.loads((only_job(runs) / "run.json").read_text())
     assert summary["status"] == "session-ended"
     assert summary["trials"] == 3

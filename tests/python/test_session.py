@@ -14,14 +14,14 @@ RECORDER = Path("/w/recorder.ts")
 
 
 def argv(**overrides):
-    values = dict(
-        binary=Path("/p/pi"),
-        prompt="Do the thing.",
-        session_id="job-01",
-        session_dir=Path("/j/sessions"),
-        extensions=[WORKER],
-        model="Mellum2.1-12B-A2.5B-Thinking",
-    )
+    values = {
+        "binary": Path("/p/pi"),
+        "prompt": "Do the thing.",
+        "session_id": "job-01",
+        "session_dir": Path("/j/sessions"),
+        "extensions": [WORKER],
+        "model": "Mellum2.1-12B-A2.5B-Thinking",
+    }
     values.update(overrides)
     return session.session_argv(**values)
 
@@ -167,21 +167,21 @@ def run(tmp_path: Path, handle: Handle, **overrides):
         spawned.append((argv, cwd, env))
         return handle
 
-    values = dict(
-        binary=Path("/p/pi"),
-        trial=tmp_path,
-        workspace=tmp_path / "workspace",
-        prompt="Do the thing.",
-        session_id="job-01",
-        session_dir=tmp_path / "sessions",
-        agent_dir=tmp_path / "agent",
-        extensions=[WORKER],
-        model="m",
-        base_env={"PATH": "/bin"},
-        spawn=spawn,
-        clock=lambda: ticks.pop(0),
-        deadline=300.0,
-    )
+    values = {
+        "binary": Path("/p/pi"),
+        "trial": tmp_path,
+        "workspace": tmp_path / "workspace",
+        "prompt": "Do the thing.",
+        "session_id": "job-01",
+        "session_dir": tmp_path / "sessions",
+        "agent_dir": tmp_path / "agent",
+        "extensions": [WORKER],
+        "model": "m",
+        "base_env": {"PATH": "/bin"},
+        "spawn": spawn,
+        "clock": lambda: ticks.pop(0),
+        "deadline": 300.0,
+    }
     values.update(overrides)
     return session.run_session(**values), spawned
 

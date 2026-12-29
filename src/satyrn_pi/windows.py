@@ -1,9 +1,11 @@
 """What Windows needs to start Pi and to stop everything Pi started.
 
-npm installs Pi as a shell script, a `.cmd` and a `.ps1`. Windows cannot start the
-first, and the second cuts a prompt at its first line break, so Pi starts through
-`node` with its entry script. Windows has no process groups either: a job object
-holds the child and its descendants, whether or not the child is still running.
+npm installs Pi three times over: a shell script, a `.cmd` and a `.ps1`. Windows
+cannot start the shell script, and PowerShell feeds the `.ps1` to the parser line
+by line, so a prompt with a line break in it arrives cut in half. We start Pi
+through `node` with its entry script instead. Windows also has no process groups,
+so a job object holds the child and everything it started until the deadline kills
+them together.
 """
 
 from __future__ import annotations
@@ -19,6 +21,8 @@ def shim_target(shim: Path, package: str, command: str) -> Path:
     """The entry script npm's shim would run, or the shim itself when that is not known.
 
     A project's shims sit in `node_modules/.bin`, a global install's beside `node_modules`.
+    Reading the manifest keeps this list honest about what npm would run, so Pi starts
+    from its own script and not from a shim we guess at.
     """
     here = Path(shim).parent
     for modules in (here.parent, here / "node_modules"):
@@ -41,11 +45,7 @@ def launch_argv(argv: Sequence[str]) -> list[str]:
 
 
 class Job:
-    """A job object: every process the child starts joins it and dies with it.
-
-    The child joins just after it starts. Anything it started before that would be
-    missed, but Node and uv take far longer to start than the call that adds them.
-    """
+    """A job object: every process the child starts joins it and dies with it."""
 
     def __init__(self, process_handle: int) -> None:
         import ctypes
@@ -71,7 +71,7 @@ class Job:
             raise self._error()
 
     def close(self) -> None:
-        """Release the handle. Processes still in the job keep running."""
+        """Release the handle. A child still inside the job keeps running on its own."""
         if self._handle:
             self._kernel.CloseHandle(self._handle)
             self._handle = None

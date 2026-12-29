@@ -8,8 +8,8 @@ result is a directory on disk and a prompt beside it.
 from __future__ import annotations
 
 import shutil
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Mapping
 
 PROMPT_NAME = "prompt.txt"
 WORKSPACE_NAME = "workspace"

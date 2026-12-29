@@ -1,4 +1,7 @@
-# The document checks and the hashed suites read bytes, so a checkout keeps LF everywhere.
+# Every text file is stored with LF and checked out with LF, because the document
+# checks count lines and the suite manifest hashes bytes. A checkout that converts
+# them reports files nobody touched.
 * text=auto eol=lf
-# Copied byte for byte and pinned by hash: never converted.
+# The suites came over byte for byte from mellum-worker and the manifest pins each
+# hash, so converting one would fail its own check.
 src/satyrn_pi/suites/** -text

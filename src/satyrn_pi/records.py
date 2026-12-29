@@ -9,16 +9,16 @@ from __future__ import annotations
 
 import json
 import secrets
-from datetime import datetime, timezone
+from collections.abc import Iterable, Mapping
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Iterable, Mapping
 
 from .resolve import Suite
 
 
 def job_id(moment: datetime) -> str:
     """A sortable UTC stamp plus a short suffix, so concurrent runs cannot collide."""
-    stamp = moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H%M%SZ")
+    stamp = moment.astimezone(UTC).strftime("%Y-%m-%dT%H%M%SZ")
     return f"{stamp}-{secrets.token_hex(3)}"
 
 

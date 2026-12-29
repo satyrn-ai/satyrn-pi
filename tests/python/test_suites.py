@@ -1,4 +1,6 @@
-import hashlib, json, pathlib
+import hashlib
+import json
+import pathlib
 from pathlib import Path
 
 import pytest
@@ -125,8 +127,9 @@ def _suite_manifest(root, name="x"):
 
 
 def test_a_suite_whose_manifest_disagrees_is_refused_by_resolve():
-    from satyrn_pi.resolve import ResolutionError, resolve_suite
     import tempfile
+
+    from satyrn_pi.resolve import ResolutionError, resolve_suite
     with tempfile.TemporaryDirectory() as tmp:
         root = pathlib.Path(tmp)
         suite = _suite_manifest(root / "suite-x")
@@ -137,8 +140,9 @@ def test_a_suite_whose_manifest_disagrees_is_refused_by_resolve():
 
 
 def test_a_fixture_shaped_suite_still_resolves_without_data():
-    from satyrn_pi.resolve import resolve_suite
     import tempfile
+
+    from satyrn_pi.resolve import resolve_suite
     with tempfile.TemporaryDirectory() as tmp:
         root = pathlib.Path(tmp)
         _suite_manifest(root / "suite-x")
@@ -164,6 +168,7 @@ def test_an_authored_entry_with_no_file_is_refused(tmp_path):
 
 def test_a_manifest_that_is_not_an_object_is_refused_by_resolve():
     import tempfile
+
     from satyrn_pi.resolve import ResolutionError, resolve_suite
     with tempfile.TemporaryDirectory() as tmp:
         root = pathlib.Path(tmp)

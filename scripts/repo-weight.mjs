@@ -25,6 +25,10 @@ export const IGNORED_DIRECTORIES = new Set([
   // Contributor scratch the other scanners already skip. The superpowers workspace
   // git-ignores itself, and counting it would make a local run disagree with CI.
   ".superpowers",
+  // Scratch tree for `pytest --basetemp .pytest-tmp`, the documented Windows
+  // workaround for pytest's temporary root. Kept in step with .gitignore by
+  // tests/repo-weight.test.mjs.
+  ".pytest-tmp",
 ]);
 
 const isIgnored = (name) =>

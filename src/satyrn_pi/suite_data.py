@@ -8,9 +8,9 @@ job directory exists, so a broken suite costs a message rather than a run.
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Mapping
 
 SOURCES_NAME = "SOURCES.json"
 SOURCE_DIR = "source"

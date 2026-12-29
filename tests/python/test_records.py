@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -38,7 +38,7 @@ def write_trial(directory: Path, index: int, requests: int, elapsed: float) -> N
 
 
 def test_job_id_is_utc_fixed_width_and_unique(monkeypatch: pytest.MonkeyPatch) -> None:
-    moment = datetime(2026, 11, 24, 14, 30, 5, tzinfo=timezone.utc)
+    moment = datetime(2026, 11, 24, 14, 30, 5, tzinfo=UTC)
     suffixes = iter(["aaaaaa", "bbbbbb"])
     monkeypatch.setattr("satyrn_pi.records.secrets.token_hex", lambda _: next(suffixes))
     first = job_id(moment)

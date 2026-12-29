@@ -5,7 +5,7 @@ import os
 
 import pytest
 
-from satyrn_pi.grading import Judgement, judge, reported
+from satyrn_pi.grading import judge, reported
 
 HOME = "grader_tests/test_phase1_home.py"
 RETURNS_200 = f"{HOME}::test_home_still_returns_200_and_tagline"
@@ -128,7 +128,7 @@ def test_a_suite_digest_ignores_the_order_of_the_copied_map():
 
 from pathlib import Path
 
-from satyrn_pi.grading import Verdict, grade
+from satyrn_pi.grading import grade
 
 GRADER_FILES = {
     "pytest.ini": "[pytest]\n",
@@ -156,11 +156,21 @@ def all_passed():
 def grade_with(tmp_path, runner, **overrides):
     workspace = tmp_path / "workspace"
     workspace.mkdir(exist_ok=True)
-    arguments = dict(
-        graders=GRADER_FILES, expected=ALL_FOUR, runner=runner, timeout=300.0,
-        base_env={"PYTEST_ADDOPTS": "-k nothing", "PYTEST_PLUGINS": "evil", "PATH": "/usr/bin"},
-        suite="easy", version="1", copied=MANIFEST, prompt_mode="joined",
-    )
+    arguments = {
+        "graders": GRADER_FILES,
+        "expected": ALL_FOUR,
+        "runner": runner,
+        "timeout": 300.0,
+        "base_env": {
+            "PYTEST_ADDOPTS": "-k nothing",
+            "PYTEST_PLUGINS": "evil",
+            "PATH": "/usr/bin",
+        },
+        "suite": "easy",
+        "version": "1",
+        "copied": MANIFEST,
+        "prompt_mode": "joined",
+    }
     arguments.update(overrides)
     return grade(workspace, **arguments)
 
@@ -225,7 +235,7 @@ def test_the_argv_and_environment_carry_the_isolation(tmp_path):
 def test_the_copy_is_removed_and_the_workspace_untouched(tmp_path):
     runner = RecordingRunner(output=all_passed())
     grade_with(tmp_path, runner)
-    copy = Path([one for one in runner.calls[0]["argv"] if one.endswith("grader_tests")][0])
+    copy = Path(next(one for one in runner.calls[0]["argv"] if one.endswith("grader_tests")))
     assert not copy.exists()
     assert list((tmp_path / "workspace").iterdir()) == []
 
